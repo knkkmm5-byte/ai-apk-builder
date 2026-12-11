@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Neural Nexus & Prompt Studio</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0284c7">
+<link rel="manifest" href="data:application/manifest+json,%7B%22id%22%3A%22%2Fs%2Fai-neural-nexus%22%2C%22name%22%3A%22AI%20Neural%20Nexus%20%26%20Prompt%20Studio%22%2C%22short_name%22%3A%22AI%20Neural%20Ne%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230284c7%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%2520viewBox%253D%25220%25200%2520192%2520192%2522%253E%253Crect%2520width%253D%2522192%2522%2520height%253D%2522192%2522%2520rx%253D%252236%2522%2520fill%253D%2522%25230f172a%2522%252F%253E%253Cpath%2520d%253D%2522M56%2520132L96%252052l40%252080H56z%2522%2520fill%253D%2522%252338bdf8%2522%252F%253E%253C%252Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col">
+<header class="bg-slate-900 border-b border-slate-800 p-4 flex justify-between items="center">
+<div class="flex items-center space-x-3">
+<div class="bg-indigo-600 p-2 rounded-lg text-white"><i class="fa-solid fa-brain text-xl"></i></div>
+<h1 class="text-xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">Neural Nexus AI</h1>
+</div>
+<div class="flex space-x-2">
+<button onclick="app.exportData()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded text-sm font-medium"><i class="fa-solid fa-download mr-1"></i> Export</button>
+</div>
+</header>
+<main class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 p-4">
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+<h2 class="font-semibold mb-3 flex items-center"><i class="fa-solid fa-terminal mr-2 text-indigo-400"></i> Prompt Lab</h2>
+<textarea id="promptInput" class="w-full flex-1 bg-slate-950 border border-slate-800 rounded p-3 text-sm focus:outline-none focus:border-indigo-500 resize-none" placeholder="Enter your prompt here...">Design a futuristic city powered by quantum energy crystals.</textarea>
+<div class="mt-3 flex justify-between items-center">
+<span id="tokenCount" class="text-xs text-slate-400">Tokens: 12</span>
+<button onclick="app.runInference()" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded text-sm font-medium shadow-lg transition">Run Inference</button>
+</div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+<h2 class="font-semibold mb-3 flex items-center"><i class="fa-solid fa-microchip mr-2 text-cyan-400"></i> Neural Activity</h2>
+<div id="outputArea" class="flex-1 bg-slate-950 border border-slate-800 rounded p-3 text-sm overflow-y-auto font-mono text-slate-300">[System Ready] Awaiting inference command...</div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+<h2 class="font-semibold mb-3 flex items-center"><i class="fa-solid fa-chart-line mr-2 text-emerald-400"></i> Metrics & Charts</h2>
+<div class="flex-1 flex flex-col justify-center items-center bg-slate-950 border border-slate-800 rounded p-4">
+<svg class="w-32 h-32" viewBox="0 0 36 36">
+<path class="text-slate-800" stroke-width="3.8" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
+<path id="progressCircle" class="text-indigo-500" stroke-dasharray="75, 100" stroke-width="3.8" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
+</svg>
+<span id="metricLabel" class="mt-2 text-sm text-slate-400">Confidence: 94.2%</span>
+</div>
+</div>
+</main>
+<script>
+const app = {
+  storageKey: 'ai_nexus_state',
+  init() {
+    try {
+      const saved = localStorage.getItem(this.storageKey);
+      if (saved) {
+        const data = JSON.parse(saved);
+        document.getElementById('promptInput').value = data.prompt || '';
+      }
+    } catch(e) {}
+    document.getElementById('promptInput').addEventListener('input', (e) => {
+      const tokens = Math.ceil(e.target.value.length / 4);
+      document.getElementById('tokenCount').innerText = 'Tokens: ' + tokens;
+      this.save();
+    });
+  },
+  runInference() {
+    const prompt = document.getElementById('promptInput').value;
+    const output = document.getElementById('outputArea');
+    output.innerHTML = 'Processing inference...';
+    setTimeout(() => {
+      output.innerHTML = '>&gt; Input analyzed.\n>&gt; Generating latent space embeddings...\n>&gt; Result: Success. Generated vector response for: "' + prompt.slice(0, 30) + '..."';
+    }, 600);
+  },
+  save() {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify({
+        prompt: document.getElementById('promptInput').value
+      }));
+    } catch(e) {}
+  },
+  exportData() {
+    const data = JSON.stringify({ prompt: document.getElementById('promptInput').value }, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ai-nexus-export.json';
+    a.click();
+  }
+};
+window.onload = () => app.init();
+</script>
+</body>
+</html>
